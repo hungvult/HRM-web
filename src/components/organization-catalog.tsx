@@ -86,7 +86,6 @@ export default function OrganizationCatalog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
-  const [notice, setNotice] = useState("");
   const load = useCallback(
     (signal: AbortSignal) =>
       fetchCatalog(
@@ -148,7 +147,6 @@ export default function OrganizationCatalog({
   function open(mode: Mode, item = blank) {
     setFieldErrors({});
     setError("");
-    setNotice("");
     setDialog({ mode, item });
   }
   function close() {
@@ -162,6 +160,7 @@ export default function OrganizationCatalog({
     resource.reload();
     stats.reload();
   }
+  // Lưu phòng ban hoặc chức vụ theo danh mục đang mở; giữ lỗi trong form và tải lại danh sách khi thành công.
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || saving || !allowed || dialog.mode === "view") return;
@@ -203,7 +202,6 @@ export default function OrganizationCatalog({
       }
       setDialog(null);
       setPage(1);
-      setNotice("Đã lưu danh mục lên hệ thống.");
       reload();
     } catch (apiError) {
       setError(getErrorMessage(apiError));
@@ -378,9 +376,6 @@ export default function OrganizationCatalog({
           </table>
         </div>
       </ListCard>
-      <p role="status" className="text-center text-xs text-muted-foreground">
-        {notice}
-      </p>
       {dialog && (
         <Drawer
           title={

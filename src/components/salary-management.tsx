@@ -137,6 +137,7 @@ export default function SalaryManagement() {
                 filters={[
                   {
                     label: "Mọi phòng ban",
+                    searchable: true,
                     value: filters.departmentId,
                     options: (departments.data ?? []).map((item) => ({
                       value: String(item.id),
@@ -299,8 +300,8 @@ export default function SalaryManagement() {
               onClose={close}
               onSaved={(employee) => {
                 setNotice("Đã lưu thông tin lương thành công.");
-                  // A new profile may remove the last row from a filtered page.
-                  setFilters((current) => ({ ...current, page: 0 }));
+                // A new profile may remove the last row from a filtered page.
+                setFilters((current) => ({ ...current, page: 0 }));
                 list.reload();
                 setDialog({ mode: "detail", employee });
               }}

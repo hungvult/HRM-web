@@ -21,6 +21,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { SearchableSelect } from "@/components/searchable-select";
 
 export const inputClass =
   "h-10 min-w-0 w-full rounded-md border border-input bg-background px-3 text-sm font-normal outline-none transition focus:border-ring focus:ring-1 focus:ring-ring disabled:bg-muted disabled:text-muted-foreground";
@@ -118,6 +119,7 @@ export function FilterBar({
     value: string;
     options: Array<string | { value: string; label: string }>;
     onChange: (value: string) => void;
+    searchable?: boolean;
   }>;
   onReload: () => void;
   placeholder: string;
@@ -134,29 +136,44 @@ export function FilterBar({
           placeholder={placeholder}
         />
       </label>
+      {/* Danh mục dài hỗ trợ tìm kiếm; các bộ lọc ngắn giữ cách chọn cũ. */}
       {filters.map((filter) => (
-        <label
+        <div
           key={filter.label}
           className="min-w-0 basis-[140px] flex-1 sm:w-40 sm:basis-auto sm:flex-none"
         >
           <span className="sr-only">{filter.label}</span>
-          <select
-            aria-label={filter.label}
-            className={inputClass}
-            value={filter.value}
-            onChange={(event) => filter.onChange(event.target.value)}
-          >
-            <option value="">{filter.label}</option>
-            {filter.options.map((option) => (
-              <option
-                key={typeof option === "string" ? option : option.value}
-                value={typeof option === "string" ? option : option.value}
-              >
-                {typeof option === "string" ? option : option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          {filter.searchable ? (
+            <SearchableSelect
+              label={filter.label}
+              placeholder={filter.label}
+              value={filter.value}
+              onChange={filter.onChange}
+              options={filter.options.map((option) =>
+                typeof option === "string"
+                  ? { value: option, label: option }
+                  : option,
+              )}
+            />
+          ) : (
+            <select
+              aria-label={filter.label}
+              className={inputClass}
+              value={filter.value}
+              onChange={(event) => filter.onChange(event.target.value)}
+            >
+              <option value="">{filter.label}</option>
+              {filter.options.map((option) => (
+                <option
+                  key={typeof option === "string" ? option : option.value}
+                  value={typeof option === "string" ? option : option.value}
+                >
+                  {typeof option === "string" ? option : option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       ))}
       <button
         type="button"
@@ -386,7 +403,8 @@ export function FormField({
                     "aria-invalid": true,
                     "aria-describedby": id + "-error",
                     className:
-                        ((children.props as { className?: string }).className ?? "") +
+                      ((children.props as { className?: string }).className ??
+                        "") +
                       " aria-invalid:border-destructive aria-invalid:focus:ring-destructive/25",
                   }
                 : {}),

@@ -173,3 +173,15 @@ test("the first invalid field receives focus without invoking native reportValid
   assert.equal(focused, "fullName");
   focusFirstError(form({}), {});
 });
+
+test("employee picker validation focuses its visible control instead of the hidden ID", () => {
+  let focused = "";
+  const subject = form({ employeeId: {
+    getAttribute: name => name === "data-focus-id" ? "employee-picker" : null,
+    focus: () => { focused = "hidden"; },
+  } });
+  subject.ownerDocument = { getElementById: id => id === "employee-picker"
+    ? { focus: () => { focused = "picker"; } } : null };
+  focusFirstError(subject, { employeeId: "Vui lòng chọn nhân viên." });
+  assert.equal(focused, "picker");
+});

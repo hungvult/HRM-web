@@ -239,7 +239,7 @@ function RunList({
       description="Dữ liệu đã lưu của từng kỳ lương"
       actions={
         <>
-          <label className="w-44">
+          <label className="w-56 max-w-full shrink-0">
             <span className="sr-only">Kỳ lương</span>
             <input
               aria-label="Kỳ lương"
@@ -380,7 +380,8 @@ function RunDetail({
   const [filters, setFilters] =
     useState<PayrollItemFilters>(initialItemFilters);
   const loadItems = useCallback(
-    async (signal: AbortSignal) => readable(fetchPayrollItems(id, filters, signal)),
+    async (signal: AbortSignal) =>
+      readable(fetchPayrollItems(id, filters, signal)),
     [id, filters],
   );
   const items = useApiResource(loadItems, Boolean(detail.data));
@@ -805,6 +806,7 @@ function ItemList({
             filters={[
               {
                 label: "Mọi phòng ban",
+                searchable: true,
                 value: filters.departmentId,
                 options: (departments.data ?? []).map((d) => ({
                   value: String(d.id),

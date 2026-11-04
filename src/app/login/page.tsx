@@ -9,7 +9,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { getPostLoginPath, loginWithApi, type LoginPayload } from "@/lib/auth";
 
@@ -34,6 +34,17 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Nếu API đăng xuất mất kết nối, thông báo rõ phiên cục bộ đã kết thúc nhưng server chưa được xác nhận.
+  useEffect(() => {
+    const notice = window.sessionStorage.getItem("hrm_logout_error");
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      window.sessionStorage.removeItem("hrm_logout_error");
+      setMessage(notice);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
