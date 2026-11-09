@@ -24,7 +24,6 @@ import {
   fetchAll,
   fetchMyProfile,
   type CatalogRecord,
-  type EmployeeRecord,
   type EmployeeReference,
 } from "@/lib/hrm-api";
 import {
@@ -39,15 +38,16 @@ import {
 } from "@/lib/attendances";
 import { formatDate } from "@/lib/hrm-format";
 import { useApiResource } from "@/lib/use-api-resource";
+import { EmployeeSelect } from "@/components/searchable-select";
 
 type Dialog =
   | { mode: "create" }
   | { mode: "edit"; record: AttendanceRecord }
   | { mode: "view"; id: number; history: boolean };
+// Chỉ tải danh mục phòng ban; nhân viên được tìm theo trang khi mở ô chọn.
 async function loadDirectory(signal: AbortSignal) {
-  const employees = await fetchAll<EmployeeRecord>("/employees", {}, signal);
   const departments = await fetchAll<CatalogRecord>("/departments", {}, signal);
-  return { employees, departments };
+  return { departments };
 }
 
 export default function AttendanceManagementPage() {
@@ -106,7 +106,7 @@ export default function AttendanceManagementPage() {
       ]),
     ).values(),
   );
-  const employees = directory.data?.employees ?? scopeEmployees;
+  const employees = scopeEmployees;
   const departments =
     directory.data?.departments ??
     Array.from(
@@ -188,6 +188,7 @@ export default function AttendanceManagementPage() {
               filters={[
                 {
                   label: "Mọi phòng ban",
+                  searchable: true,
                   value: departmentId,
                   options: departments.map((item) => ({
                     value: String(item.id),
@@ -254,21 +255,15 @@ export default function AttendanceManagementPage() {
             </FormField>
             <FormField label={fullDirectory ? "Nhân viên" : "ID nhân viên"}>
               {fullDirectory ? (
-                <select
-                  className={inputClass}
+                <EmployeeSelect
+                  label="Nhân viên"
+                  placeholder="Tất cả nhân viên"
                   value={employeeId}
-                  onChange={(event) => {
-                    setEmployeeId(event.target.value);
+                  onChange={(value) => {
+                    setEmployeeId(value);
                     setPage(1);
                   }}
-                >
-                  <option value="">Tất cả nhân viên</option>
-                  {employees.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.employeeCode} - {item.fullName}
-                    </option>
-                  ))}
-                </select>
+                />
               ) : (
                 <input
                   type="number"

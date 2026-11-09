@@ -30,6 +30,11 @@ import {
 } from "@/lib/hrm-api";
 import { formatDate, matchesSearch } from "@/lib/hrm-format";
 import { useApiResource } from "@/lib/use-api-resource";
+import {
+  EmployeeSelect,
+  SearchableSelect,
+  employeeOption,
+} from "@/components/searchable-select";
 
 async function loadOptions(signal: AbortSignal) {
   const [departments, positions] = await Promise.all([
@@ -55,7 +60,6 @@ export default function EmployeeAssignmentPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [notice, setNotice] = useState("");
   const rows = directory.data?.assignments ?? [];
   const employees = directory.data?.employees ?? [];
   const current = rows.filter((row) => row.isCurrent);
@@ -85,7 +89,6 @@ export default function EmployeeAssignmentPage() {
     setDialog({ mode, row });
     setSelectedEmployeeId(row ? String(row.employee.id) : "");
     setFormError("");
-    setNotice("");
   }
   function close() {
     if (!saving) {
@@ -97,6 +100,7 @@ export default function EmployeeAssignmentPage() {
     directory.reload();
     options.reload();
   }
+  // Kiểm tra và lưu phân công như trước; thành công đóng form, tải lại phân công và giữ lỗi ngay trên form.
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || dialog.mode === "view" || saving || !allowed) return;
@@ -150,7 +154,6 @@ export default function EmployeeAssignmentPage() {
       });
       setDialog(null);
       setPage(1);
-      setNotice("Đã lưu phân công mới và giữ lại lịch sử.");
       reload();
     } catch (apiError) {
       setFormError(getErrorMessage(apiError));
@@ -223,6 +226,7 @@ export default function EmployeeAssignmentPage() {
             filters={[
               {
                 label: "Mọi phòng ban",
+                searchable: true,
                 value: departmentId,
                 options: Array.from(
                   new Map(
@@ -324,9 +328,6 @@ export default function EmployeeAssignmentPage() {
           </table>
         </div>
       </ListCard>
-      <p role="status" className="text-sm text-muted-foreground">
-        {notice}
-      </p>
       {dialog && (
         <Drawer
           title={
@@ -372,81 +373,77 @@ export default function EmployeeAssignmentPage() {
                 </>
               ) : (
                 <>
+                  {/* Tìm theo từng trang; trạng thái và quan hệ quản lý vẫn được kiểm tra khi lưu. */}
                   <FormField label="Nhân viên">
-                    <select
+                    <EmployeeSelect
                       name="employeeId"
+                      label="Nhân viên"
+                      placeholder="Chọn nhân viên"
                       required
-                      className={inputClass}
                       value={selectedEmployeeId}
-                      onChange={(event) =>
-                        setSelectedEmployeeId(event.target.value)
+                      onChange={setSelectedEmployeeId}
+                      employmentStatus="WORKING"
+                      selectedOption={
+                        employees.find(
+                          (item) => String(item.id) === selectedEmployeeId,
+                        )
+                          ? employeeOption(
+                              employees.find(
+                                (item) =>
+                                  String(item.id) === selectedEmployeeId,
+                              )!,
+                            )
+                          : undefined
                       }
                       disabled={dialog.mode === "edit"}
-                    >
-                      <option value="">Chọn nhân viên</option>
-                      {employees
-                        .filter(
-                          (item) =>
-                            item.employmentStatus === "WORKING" ||
-                            item.id === Number(selectedEmployeeId),
-                        )
-                        .map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.employeeCode + " - " + item.fullName}
-                          </option>
-                        ))}
-                    </select>
+                    />
                   </FormField>
                   <FormField label="Phòng ban">
-                    <select
+                    <SearchableSelect
                       name="departmentId"
+                      label="Phòng ban"
+                      placeholder="Chọn phòng ban"
                       required
-                      className={inputClass}
                       defaultValue={dialog.row?.department.id ?? ""}
-                    >
-                      <option value="">Chọn phòng ban</option>
-                      {options.data?.departments.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={(options.data?.departments ?? []).map(
+                        (item) => ({
+                          value: String(item.id),
+                          label: `${item.code} — ${item.name}`,
+                        }),
+                      )}
+                    />
                   </FormField>
                   <FormField label="Chức vụ">
-                    <select
+                    <SearchableSelect
                       name="positionId"
+                      label="Chức vụ"
+                      placeholder="Chọn chức vụ"
                       required
-                      className={inputClass}
                       defaultValue={dialog.row?.position.id ?? ""}
-                    >
-                      <option value="">Chọn chức vụ</option>
-                      {options.data?.positions.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={(options.data?.positions ?? []).map((item) => ({
+                        value: String(item.id),
+                        label: `${item.code} — ${item.name}`,
+                        detail: item.rankLevel
+                          ? `Cấp bậc ${item.rankLevel}`
+                          : undefined,
+                      }))}
+                    />
                   </FormField>
                   <FormField label="Quản lý trực tiếp">
-                    <select
+                    <EmployeeSelect
                       key={selectedEmployeeId}
                       name="managerEmployeeId"
-                      className={inputClass}
+                      label="Quản lý trực tiếp"
+                      placeholder="Chưa phân công"
                       defaultValue={dialog.row?.manager?.id ?? ""}
-                    >
-                      <option value="">Chưa phân công</option>
-                      {employees
-                        .filter(
-                          (item) =>
-                            item.employmentStatus === "WORKING" &&
-                            item.id !== Number(selectedEmployeeId),
-                        )
-                        .map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.fullName + " - " + item.employeeCode}
-                          </option>
-                        ))}
-                    </select>
+                      selectedOption={
+                        dialog.row?.manager
+                          ? employeeOption(dialog.row.manager)
+                          : undefined
+                      }
+                      employmentStatus="WORKING"
+                      excludeId={selectedEmployeeId}
+                    />
                   </FormField>
                 </>
               )}

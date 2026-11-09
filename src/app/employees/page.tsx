@@ -94,7 +94,6 @@ export default function EmployeeManagementPage() {
   const [exporting, setExporting] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
-  const [notice, setNotice] = useState("");
   const load = useCallback(
     (signal: AbortSignal) =>
       fetchEmployees(
@@ -132,7 +131,6 @@ export default function EmployeeManagementPage() {
   function open(mode: Mode, employee = blank) {
     setFieldErrors({});
     setFormError("");
-    setNotice("");
     setDialog({ mode, item: employee });
   }
   function close() {
@@ -147,6 +145,7 @@ export default function EmployeeManagementPage() {
     stats.reload();
     options.reload();
   }
+  // Lưu hồ sơ hoặc trạng thái theo form hiện tại; lỗi vẫn hiện trong form, thành công chỉ tải lại dữ liệu.
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || saving || !allowed || dialog.mode === "view") return;
@@ -199,7 +198,6 @@ export default function EmployeeManagementPage() {
       }
       setDialog(null);
       setPage(1);
-      setNotice("Đã lưu hồ sơ lên hệ thống.");
       reload();
     } catch (apiError) {
       setFormError(getErrorMessage(apiError));
@@ -207,10 +205,10 @@ export default function EmployeeManagementPage() {
       setSaving(false);
     }
   }
+  // Xuất các hồ sơ theo bộ lọc; luôn mở khóa nút sau khi xử lý và không ghi thông báo cuối trang.
   async function exportRows() {
     if (exporting || !allowed) return;
     setExporting(true);
-    setNotice("");
     try {
       const all = await fetchAll<EmployeeRecord>("/employees", {
         q: query,
@@ -236,8 +234,8 @@ export default function EmployeeManagementPage() {
           employmentLabels[employee.employmentStatus],
         ]),
       ]);
-    } catch (apiError) {
-      setNotice(getErrorMessage(apiError));
+    } catch {
+      // Khi xuất thất bại, giữ nguyên danh sách và bỏ thông báo cuối trang theo yêu cầu.
     } finally {
       setExporting(false);
     }
@@ -287,6 +285,7 @@ export default function EmployeeManagementPage() {
             filters={[
               {
                 label: "Mọi phòng ban",
+                searchable: true,
                 value: departmentId,
                 options: (options.data?.departments ?? []).map(
                   (department) => ({
@@ -301,6 +300,7 @@ export default function EmployeeManagementPage() {
               },
               {
                 label: "Mọi chức vụ",
+                searchable: true,
                 value: positionId,
                 options: (options.data?.positions ?? []).map((position) => ({
                   value: String(position.id),
@@ -406,9 +406,6 @@ export default function EmployeeManagementPage() {
           </table>
         </div>
       </ListCard>
-      <p role="status" className="text-center text-xs text-muted-foreground">
-        {notice}
-      </p>
       {dialog && (
         <Drawer
           title={

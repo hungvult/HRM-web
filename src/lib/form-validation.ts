@@ -9,9 +9,7 @@ export function validateForm(
     const element = form.elements.namedItem(name);
     if (!element || !("validity" in element) || !("value" in element)) continue;
     const field = element as unknown as
-      | HTMLInputElement
-      | HTMLTextAreaElement
-      | HTMLSelectElement;
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     if (field.disabled || ("readOnly" in field && field.readOnly)) continue;
     const value = field.value.trim();
     const validity = field.validity;
@@ -41,8 +39,16 @@ export function validateForm(
   return errors;
 }
 
+// Đưa người dùng tới ô lỗi đầu tiên; ô chọn tùy chỉnh giữ ID trong input ẩn nên cần
+// chuyển focus tới nút chọn được chỉ định, còn input/select thông thường giữ luồng cũ.
 export function focusFirstError(form: HTMLFormElement, errors: FormErrors) {
   const field = form.elements.namedItem(Object.keys(errors)[0] ?? "");
-  if (field && "focus" in field && typeof field.focus === "function")
-    field.focus();
+  const focusId =
+    field && "getAttribute" in field
+      ? field.getAttribute("data-focus-id")
+      : null;
+  const target =
+    (focusId ? form.ownerDocument.getElementById(focusId) : null) ?? field;
+  if (target && "focus" in target && typeof target.focus === "function")
+    target.focus();
 }

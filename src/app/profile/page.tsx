@@ -30,7 +30,6 @@ export default function MyProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
-  const [notice, setNotice] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const values = draft ?? {
     phone: profile?.phone ?? "",
@@ -59,6 +58,7 @@ export default function MyProfilePage() {
       resource.data?.roles.map((role) => roleLabels[role] || role).join(", "),
     ],
   ];
+  // Lưu thông tin liên hệ đã thay đổi; khóa nút khi gửi, giữ lỗi trong form và cập nhật mốc thời gian khi thành công.
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty || saving || resource.loading || !profile) return;
@@ -78,7 +78,6 @@ export default function MyProfilePage() {
       return;
     }
     setError("");
-    setNotice("");
     setSaving(true);
     try {
       const saved = await updateMyProfile(next);
@@ -90,7 +89,6 @@ export default function MyProfilePage() {
           timeStyle: "short",
         }).format(new Date()),
       );
-      setNotice("Đã lưu thông tin cá nhân lên hệ thống.");
     } catch (apiError) {
       setError(getErrorMessage(apiError));
     } finally {
@@ -151,7 +149,6 @@ export default function MyProfilePage() {
                   disabled={!profile || saving}
                   onChange={(event) => {
                     setDraft({ ...values, phone: event.target.value });
-                    setNotice("");
                     setError("");
                     setFieldErrors((current) => ({ ...current, phone: "" }));
                   }}
@@ -169,7 +166,6 @@ export default function MyProfilePage() {
                     disabled={!profile || saving}
                     onChange={(event) => {
                       setDraft({ ...values, address: event.target.value });
-                      setNotice("");
                       setError("");
                       setFieldErrors((current) => ({
                         ...current,
@@ -190,7 +186,6 @@ export default function MyProfilePage() {
                 onClick={() => {
                   setDraft(null);
                   setFieldErrors({});
-                  setNotice("");
                   setError("");
                 }}
                 className="h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-40"
@@ -201,9 +196,6 @@ export default function MyProfilePage() {
           </form>
         </>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
-        {saving ? "Đang lưu..." : notice}
-      </p>
     </HrmAppShell>
   );
 }

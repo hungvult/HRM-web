@@ -31,6 +31,7 @@ import {
   type AttendanceValues,
 } from "@/lib/attendances";
 import type { EmployeeReference } from "@/lib/hrm-api";
+import { EmployeeSelect } from "@/components/searchable-select";
 
 export function AttendanceBadge({ status }: { status: AttendanceStatus }) {
   const tone =
@@ -118,6 +119,7 @@ function AttendanceForm({
     attendanceStatus: initial?.attendanceStatus ?? "PRESENT",
     reason: "",
   }));
+  const [selectedEmployeeLabel, setSelectedEmployeeLabel] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -195,6 +197,7 @@ function AttendanceForm({
   }
   const employee =
     initial?.employeeName ||
+    selectedEmployeeLabel ||
     employees.find((item) => String(item.id) === values.employeeId)?.fullName ||
     `ID ${values.employeeId}`;
   return (
@@ -282,21 +285,25 @@ function AttendanceForm({
                     readOnly
                   />
                 ) : fullDirectory ? (
-                  <select
+                  <EmployeeSelect
                     name="employeeId"
-                    className={inputClass}
+                    label="Nhân viên"
+                    placeholder="Chọn nhân viên"
                     value={values.employeeId}
-                    onChange={(event) =>
-                      change("employeeId", event.target.value)
+                    selectedOption={
+                      selectedEmployeeLabel
+                        ? {
+                            value: values.employeeId,
+                            label: selectedEmployeeLabel,
+                          }
+                        : undefined
                     }
-                  >
-                    <option value="">Chọn nhân viên</option>
-                    {employees.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.employeeCode} - {item.fullName}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value, option) => {
+                      // Giữ nhãn đã chọn cho bước xác nhận, kể cả nhân viên không có trong trang bảng công hiện tại.
+                      change("employeeId", value);
+                      setSelectedEmployeeLabel(option?.label ?? "");
+                    }}
+                  />
                 ) : (
                   <input
                     name="employeeId"

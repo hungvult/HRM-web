@@ -233,24 +233,6 @@ function resolveAccountSaveMessage(error: unknown, isEditing: boolean) {
   return "Không thể lưu tài khoản. Vui lòng thử lại sau.";
 }
 
-function resolveStatusUpdateMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 401) {
-      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-    }
-
-    if (error.status === 403) {
-      return "Tài khoản hiện tại không có quyền cập nhật trạng thái.";
-    }
-
-    if (error.status === 404) {
-      return "Không tìm thấy tài khoản cần cập nhật trạng thái.";
-    }
-  }
-
-  return "Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.";
-}
-
 export default function AccountManagementPage() {
   const session = useApiResource(fetchMyProfile);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -259,7 +241,6 @@ export default function AccountManagementPage() {
   const [status, setStatus] = useState<"ALL" | AccountStatus>("ALL");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -323,11 +304,9 @@ export default function AccountManagementPage() {
     setError("");
   }
 
-  function reloadAccounts(message?: string) {
+  // Tải lại dữ liệu sau thao tác hoặc khi bấm làm mới; không tạo thông báo cuối danh sách.
+  function reloadAccounts() {
     prepareFetch();
-    if (message) {
-      setNotice(message);
-    }
     setReloadKey((current) => current + 1);
   }
 
@@ -343,28 +322,26 @@ export default function AccountManagementPage() {
   function openCreateForm() {
     setEditingAccount(null);
     setFormOpen(true);
-    setNotice("");
   }
 
   function openEditForm(account: Account) {
     setEditingAccount(account);
     setFormOpen(true);
-    setNotice("");
   }
 
+  // Lưu tài khoản theo API hiện có; lỗi được trả về form để giữ nguyên cách sửa dữ liệu nhập.
   async function handleSubmitAccount(payload: AccountFormPayload) {
     setIsSaving(true);
-    setNotice("");
 
     try {
       if (editingAccount) {
         await updateUserAccount(editingAccount.id, payload);
         await updateUserAccountRoles(editingAccount.id, payload.roles);
-        reloadAccounts("Đã cập nhật tài khoản.");
+        reloadAccounts();
       } else {
         await createUserAccount(payload);
         setPage(1);
-        reloadAccounts("Đã tạo tài khoản mới.");
+        reloadAccounts();
       }
 
       setFormOpen(false);
@@ -372,26 +349,21 @@ export default function AccountManagementPage() {
     } catch (apiError) {
       const message = resolveAccountSaveMessage(apiError, Boolean(editingAccount));
 
-      setNotice(message);
       throw new Error(message);
     } finally {
       setIsSaving(false);
     }
   }
 
+  // Đổi trạng thái đúng tài khoản đã chọn; nếu API thất bại thì giữ dữ liệu đang hiển thị.
   async function handleToggleStatus(account: Account) {
     const nextStatus: AccountStatus = account.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
-    setNotice("");
 
     try {
       await updateUserAccountStatus(account.id, nextStatus);
-      reloadAccounts(
-        nextStatus === "LOCKED"
-          ? `Đã khóa tài khoản ${account.username || account.email}.`
-          : `Đã mở khóa tài khoản ${account.username || account.email}.`,
-      );
-    } catch (apiError) {
-      setNotice(resolveStatusUpdateMessage(apiError));
+      reloadAccounts();
+    } catch {
+      // Bỏ thông báo lỗi cuối trang theo phạm vi giao diện đã chốt; không đổi trạng thái cục bộ.
     }
   }
 
@@ -435,7 +407,7 @@ export default function AccountManagementPage() {
                 },
               },
             ]}
-            onReload={() => reloadAccounts("Đã tải lại danh sách tài khoản.")}
+            onReload={reloadAccounts}
           />
         }
         footer={
@@ -601,13 +573,6 @@ export default function AccountManagementPage() {
         </div>
       </ListCard>
 
-      <p
-        role="status"
-        aria-live="polite"
-        className="min-h-5 text-center text-xs text-muted-foreground"
-      >
-        {notice}
-      </p>
       {formOpen ? (
         <AccountFormDialog
           key={editingAccount?.id ?? "create"}

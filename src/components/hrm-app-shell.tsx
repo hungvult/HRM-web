@@ -9,7 +9,6 @@ import {
   Download,
   IdCard,
   LogOut,
-  MapPin,
   Menu,
   Plus,
   Save,
@@ -19,12 +18,13 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { ReactNode, useState } from "react";
-import { useRouter } from "next/navigation";
-import { logoutClientSide } from "@/lib/auth";
+import { ReactNode, useRef, useState } from "react";
+import { logoutCurrentSession } from "@/lib/auth";
 import { canManageHrm, roleLabels, type CurrentUser } from "@/lib/hrm-api";
 import { canManageAttendance } from "@/lib/attendances";
+import { canManageSalary } from "@/lib/salary-profiles";
 import NotificationBell from "@/components/notification-bell";
+import LogoutConfirmation from "@/components/logout-confirmation";
 
 type HrmAppShellProps = {
   activeLabel: string;
@@ -44,6 +44,7 @@ type HrmAppShellProps = {
   notificationPreviewCount?: number;
 };
 
+// Sidebar chỉ liệt kê các màn hình đã triển khai, bỏ mục Địa điểm làm việc đang chờ phát triển.
 const navGroups = [
   {
     label: "Quản trị",
@@ -65,8 +66,8 @@ const navGroups = [
     items: [
       { label: "Bảng công", href: "/attendances", icon: Clock3 },
       { label: "Nghỉ phép", href: "/leave-requests", icon: CalendarCheck },
-      { label: "Bảng lương", href: "#", icon: WalletCards },
-      { label: "Địa điểm làm việc", href: "#", icon: MapPin },
+      { label: "Quản lý lương", href: "/salary-profiles", icon: WalletCards },
+      { label: "Bảng lương", href: "/payroll-runs", icon: WalletCards },
     ],
   },
   {
@@ -96,9 +97,26 @@ export default function HrmAppShell({
   notificationPreviewCount,
   preview = false,
 }: HrmAppShellProps) {
-  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logoutStarted = useRef(false);
   const ActionIcon = actionIcon === "save" ? Save : Plus;
+
+  // Chỉ chạy sau khi xác nhận đăng xuất; dùng lại cơ chế hủy phiên và xử lý lỗi ở trang đăng nhập.
+  async function handleLogout() {
+    // Chặn hai lượt xác nhận liên tiếp trước khi React kịp cập nhật nút; mở hộp thoại không xóa token.
+    if (logoutStarted.current) return;
+    logoutStarted.current = true;
+    setLoggingOut(true);
+    try {
+      await logoutCurrentSession();
+    } catch {
+      window.sessionStorage.setItem("hrm_logout_error", "Đã đăng xuất trên trình duyệt. Chưa thể xác nhận hủy phiên trên máy chủ do lỗi kết nối.");
+    } finally {
+      window.location.replace("/login");
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
@@ -171,7 +189,9 @@ export default function HrmAppShell({
               items: group.items.filter(
                 (item) =>
                   item.href === "/profile" ||
-                  (item.href === "/leave-requests"
+                  (["/salary-profiles", "/payroll-runs"].includes(item.href)
+                    ? canManageSalary(user ?? null)
+                    : item.href === "/leave-requests"
                     ? user?.roles.some((role) => ["ADMIN", "HR", "MANAGER"].includes(role))
                     : item.href === "/attendances"
                     ? canManageAttendance(user ?? null)
@@ -236,10 +256,8 @@ export default function HrmAppShell({
         <div className="shrink-0 border-t border-border p-3">
           <button
             type="button"
-            onClick={() => {
-              logoutClientSide();
-              router.push("/login");
-            }}
+            onClick={() => setLogoutOpen(true)}
+            disabled={loggingOut}
             className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm text-destructive hover:bg-destructive/10"
           >
             <LogOut className="size-4" />
@@ -303,6 +321,14 @@ export default function HrmAppShell({
           {children}
         </div>
       </main>
+      {/* Hủy hoặc đóng hộp chỉ đổi trạng thái giao diện; API đăng xuất chỉ chạy khi xác nhận. */}
+      {logoutOpen ? (
+        <LogoutConfirmation
+          busy={loggingOut}
+          onCancel={() => setLogoutOpen(false)}
+          onConfirm={handleLogout}
+        />
+      ) : null}
     </div>
   );
 }

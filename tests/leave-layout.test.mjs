@@ -29,7 +29,11 @@ test("P1T-239 reset filter label cannot wrap or shrink into the table header", (
     "next/link": { __esModule: true, default: ({ children }) => children },
     "@/components/hrm-app-shell": { __esModule: true, default: ({ children }) => children },
     "@/components/api-feedback": { ApiFeedback: () => null, LoadingRow: () => null },
-    "@/components/hrm-ui": moduleAt("../src/components/hrm-ui.tsx"),
+    "@/components/hrm-ui": moduleAt("../src/components/hrm-ui.tsx", {
+      "@/components/searchable-select": moduleAt("../src/components/searchable-select.tsx", {
+        "@/lib/hrm-api": hrm, "@/lib/hrm-format": format,
+      }),
+    }),
     "@/components/leave-detail": { __esModule: true, default: () => null, LeaveBadge: () => null },
     "@/lib/hrm-api": hrm, "@/lib/hrm-format": format, "@/lib/leave-requests": leave,
     "@/lib/leave-preview": moduleAt("../src/lib/leave-preview.ts", { "@/lib/hrm-format": format }),
